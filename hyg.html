@@ -1,0 +1,1595 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>CSU HyperOS Launcher</title>
+<style>
+  :root {
+    --bg-mint: #9bb8ad;
+    --bg-pine: #0b3324;
+    --bg-forest: #375c4c;
+    --search-bg: rgba(74, 107, 94, 0.86);
+    --glass: rgba(255, 255, 255, 0.16);
+    --glass-dark: rgba(9, 27, 20, 0.82);
+    --accent: #34d399;
+    --spring: cubic-bezier(0.22, 1, 0.36, 1);
+    --bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #040d09;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+  }
+
+  /* Рамка устройства */
+  #os-frame {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    max-width: 460px;
+    background: var(--bg-mint);
+    overflow: hidden;
+    box-shadow: 0 28px 80px rgba(0, 0, 0, 0.9);
+    transition: transform 0.35s var(--spring), filter 0.35s ease, opacity 0.35s ease;
+    will-change: transform, filter, opacity;
+  }
+
+  @media (min-width: 520px) {
+    #os-frame {
+      height: 95vh;
+      max-height: 920px;
+      border-radius: 42px;
+      border: 2px solid rgba(255, 255, 255, 0.18);
+    }
+  }
+
+  /* Волнообразные обои (GPU accelerated) */
+  .wallpaper-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 0;
+  }
+  .wave-dark {
+    position: absolute;
+    width: 155%;
+    height: 120%;
+    top: -12%;
+    right: -35%;
+    background: var(--bg-pine);
+    border-radius: 44% 56% 52% 48% / 38% 44% 56% 62%;
+    transform: rotate(-18deg);
+    will-change: transform;
+    transition: background 0.5s var(--spring), transform 1.2s var(--spring);
+  }
+  .wave-mid {
+    position: absolute;
+    width: 130%;
+    height: 68%;
+    bottom: -24%;
+    left: -10%;
+    background: var(--bg-forest);
+    border-radius: 65% 35% 40% 60% / 55% 45% 55% 45%;
+    transform: rotate(12deg);
+    will-change: transform;
+    transition: background 0.5s var(--spring);
+  }
+
+  /* ================= СТАТУС БАР ================= */
+  #status-bar {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 36px;
+    padding: 0 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 95;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #102019;
+    text-shadow: 0 1px 8px rgba(255,255,255,0.25);
+    transition: color 0.3s ease;
+  }
+  #status-bar.light-text {
+    color: #f8fafc;
+    text-shadow: 0 1px 6px rgba(0,0,0,0.65);
+  }
+  .sb-left, .sb-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .signal-bars {
+    display: inline-flex;
+    align-items: flex-end;
+    gap: 1.5px;
+    height: 11px;
+  }
+  .signal-bars i {
+    display: block;
+    width: 2.5px;
+    background: currentColor;
+    border-radius: 1px;
+  }
+  .signal-bars i:nth-child(1) { height: 3px; }
+  .signal-bars i:nth-child(2) { height: 5.5px; }
+  .signal-bars i:nth-child(3) { height: 8px; }
+  .signal-bars i:nth-child(4) { height: 11px; }
+
+  /* ================= ЭКРАН БЛОКИРОВКИ CSU ================= */
+  #lock-screen {
+    position: absolute;
+    inset: 0;
+    z-index: 75;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 68px 22px 34px;
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
+    transition: transform 0.5s var(--spring), opacity 0.4s ease;
+    will-change: transform, opacity;
+  }
+  #lock-screen.unlocked {
+    transform: translate3d(0, -104%, 0);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .lock-top-info {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  .lock-pill {
+    background: rgba(11, 51, 36, 0.78);
+    border: 1px solid rgba(255,255,255,0.22);
+    padding: 5px 14px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+    color: #d1fae5;
+  }
+  #lock-date-text {
+    font-size: 15px;
+    font-weight: 700;
+    color: #fff;
+    text-shadow: 0 2px 10px rgba(0,0,0,0.45);
+  }
+
+  .outline-clock-lock {
+    font-size: 98px;
+    font-weight: 900;
+    line-height: 0.92;
+    letter-spacing: -4px;
+    color: transparent;
+    -webkit-text-stroke: 2.3px #ffffff;
+    text-align: center;
+    cursor: pointer;
+    filter: drop-shadow(0 6px 18px rgba(0,0,0,0.35));
+    transition: transform 0.3s var(--bounce);
+  }
+  .outline-clock-lock:active { transform: scale(0.96); }
+
+  .lock-actions-row {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+  }
+  .lock-quick-btns {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    padding: 0 18px;
+  }
+  .lock-circle-btn {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: rgba(11, 51, 36, 0.75);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(255,255,255,0.24);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 21px;
+    cursor: pointer;
+    transition: transform 0.2s var(--bounce);
+  }
+  .lock-circle-btn:active { transform: scale(0.9); }
+
+  .swipe-unlock-btn {
+    background: rgba(11, 51, 36, 0.85);
+    backdrop-filter: blur(14px);
+    border: 1px solid rgba(255,255,255,0.28);
+    color: #fff;
+    padding: 13px 28px;
+    border-radius: 26px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.35);
+    transition: transform 0.2s var(--bounce);
+  }
+  .swipe-unlock-btn:active { transform: scale(0.94); }
+
+  /* ================= ВВОД ПАРОЛЯ (PIN) ================= */
+  #pin-pad {
+    position: absolute;
+    inset: 0;
+    background: rgba(7, 25, 18, 0.92);
+    backdrop-filter: blur(26px);
+    -webkit-backdrop-filter: blur(26px);
+    z-index: 85;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 28px;
+    opacity: 0;
+    pointer-events: none;
+    transform: scale(1.05);
+    transition: all 0.3s var(--spring);
+  }
+  #pin-pad.active {
+    opacity: 1;
+    pointer-events: auto;
+    transform: scale(1);
+  }
+  .pin-dots {
+    display: flex;
+    gap: 16px;
+    margin: 22px 0 32px;
+  }
+  .pin-dot {
+    width: 15px; height: 15px;
+    border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.55);
+    transition: all 0.2s var(--bounce);
+  }
+  .pin-dot.filled {
+    background: #34d399;
+    border-color: #34d399;
+    transform: scale(1.2);
+    box-shadow: 0 0 12px rgba(52, 211, 153, 0.75);
+  }
+  .pin-dot.error {
+    border-color: #ef4444;
+    background: #ef4444;
+    animation: shake 0.35s ease;
+  }
+  .pin-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 76px);
+    gap: 16px;
+  }
+  .pin-btn {
+    width: 76px; height: 76px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.12);
+    border: 1px solid rgba(255,255,255,0.18);
+    color: #fff;
+    font-size: 26px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.14s ease, background 0.14s ease;
+  }
+  .pin-btn:active {
+    transform: scale(0.9);
+    background: rgba(255,255,255,0.28);
+  }
+
+  /* ================= РАБОЧИЙ СТОЛ ================= */
+  #home-screen {
+    position: relative;
+    z-index: 10;
+    width: 100%;
+    height: 100%;
+    padding: 46px 20px 18px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    transition: transform 0.42s var(--spring), filter 0.42s ease;
+  }
+  #home-screen.blurred {
+    transform: scale(0.94);
+    filter: blur(12px);
+  }
+
+  /* Растягиваемые контурные часы CSU */
+  #clock-widget {
+    position: relative;
+    width: 100%;
+    height: 126px;
+    min-height: 96px;
+    max-height: 250px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding-bottom: 14px;
+    flex-shrink: 0;
+    transition: border-radius 0.25s ease, background 0.25s ease;
+  }
+  #clock-widget.resizing {
+    background: rgba(255, 255, 255, 0.12);
+    backdrop-filter: blur(10px);
+    border-radius: 26px;
+    outline: 2px dashed rgba(255, 255, 255, 0.7);
+  }
+  #home-clock-digits {
+    font-size: 92px;
+    font-weight: 900;
+    line-height: 0.9;
+    letter-spacing: -3.5px;
+    color: transparent;
+    -webkit-text-stroke: 2.2px #ffffff;
+    text-align: center;
+    filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.25));
+    will-change: font-size;
+  }
+  .clock-extra-info {
+    display: none;
+    margin-top: 8px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #fff;
+    background: rgba(11, 51, 36, 0.72);
+    padding: 4px 12px;
+    border-radius: 14px;
+  }
+  #clock-resize-handle {
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 72px;
+    height: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: ns-resize;
+    touch-action: none;
+  }
+  #clock-resize-handle::after {
+    content: "";
+    width: 34px;
+    height: 3.5px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.65);
+  }
+
+  /* Строка поиска Smart search */
+  #smart-search-bar {
+    width: 100%;
+    height: 46px;
+    background: var(--search-bg);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-radius: 23px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 16px;
+    margin: 14px 0 22px;
+    cursor: pointer;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
+    flex-shrink: 0;
+    transition: transform 0.2s var(--bounce), background 0.2s ease;
+  }
+  #smart-search-bar:active {
+    transform: scale(0.97);
+    background: rgba(74, 107, 94, 0.98);
+  }
+  #smart-search-bar span {
+    font-size: 14.5px;
+    font-style: italic;
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.9);
+    letter-spacing: 0.2px;
+  }
+
+  /* Сетка приложений 4x3 */
+  .apps-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 22px 16px;
+    align-items: center;
+    justify-items: center;
+  }
+  .app-slot {
+    width: 66px;
+    height: 66px;
+    border-radius: 21px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    cursor: pointer;
+    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.22), inset 0 1px 1px rgba(255,255,255,0.45);
+    transition: transform 0.22s var(--bounce);
+    will-change: transform;
+  }
+  .app-slot:active {
+    transform: scale(0.86);
+  }
+  .app-slot svg {
+    width: 100%;
+    height: 100%;
+    border-radius: 21px;
+    display: block;
+  }
+
+  .folder-slot {
+    background: #52575a;
+    padding: 8px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+    align-items: center;
+    justify-items: center;
+  }
+  .mini-app-badge {
+    width: 22px;
+    height: 22px;
+    border-radius: 7px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 800;
+  }
+
+  /* Нижняя панель VOLUME_DOWN, INCY, POWER */
+  .bottom-hardware-zone {
+    position: relative;
+    width: 100%;
+    height: 78px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: auto;
+    padding-bottom: 2px;
+  }
+
+  .incy-underlay {
+    position: absolute;
+    left: 53%;
+    bottom: 22px;
+    transform: translateX(-50%);
+    width: 58px;
+    height: 58px;
+    border-radius: 19px;
+    background: linear-gradient(180deg, #285943, #133123);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 900;
+    color: #fff;
+    letter-spacing: 0.5px;
+    z-index: 1;
+    cursor: pointer;
+    box-shadow: 0 6px 14px rgba(0,0,0,0.35);
+  }
+
+  .hw-btn {
+    position: relative;
+    z-index: 5;
+    flex: 1;
+    height: 46px;
+    background: rgba(56, 62, 60, 0.78);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    border-radius: 8px;
+    color: rgba(255, 255, 255, 0.88);
+    font-size: 15px;
+    font-weight: 500;
+    letter-spacing: 0.8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.12s ease, background 0.12s ease;
+  }
+  .hw-btn:active {
+    transform: scale(0.96);
+    background: rgba(88, 98, 94, 0.92);
+  }
+
+  /* ================= МОДАЛЬНОЕ ОКНО / ПРИЛОЖЕНИЕ ================= */
+  #app-modal {
+    position: absolute;
+    inset: 0;
+    background: #0c1713;
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    transform: scale(0.86) translate3d(0, 40px, 0);
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 0.38s var(--spring), opacity 0.28s ease;
+    will-change: transform, opacity;
+  }
+  #app-modal.open {
+    transform: scale(1) translate3d(0, 0, 0);
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .modal-header {
+    padding: 44px 18px 12px;
+    background: rgba(255, 255, 255, 0.05);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .modal-body {
+    flex: 1;
+    padding: 16px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+  }
+  .gesture-bar {
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    background: #060b09;
+  }
+  .gesture-bar i {
+    display: block;
+    width: 120px;
+    height: 4.5px;
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.55);
+  }
+
+  .card {
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 20px;
+    padding: 15px;
+    margin-bottom: 14px;
+  }
+  .btn {
+    background: #10b981;
+    color: #03130d;
+    border: none;
+    border-radius: 14px;
+    padding: 10px 16px;
+    font-weight: 800;
+    font-size: 13px;
+    cursor: pointer;
+    transition: transform 0.15s ease;
+  }
+  .btn:active { transform: scale(0.95); }
+  .btn-ghost {
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+  }
+  .inp {
+    width: 100%;
+    margin-top: 8px;
+    padding: 11px 14px;
+    border-radius: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(0, 0, 0, 0.35);
+    color: #fff;
+    font-size: 15px;
+    outline: none;
+  }
+
+  /* ================= ИНТЕРФЕЙС КАМЕРЫ HYPEROS ================= */
+  .cam-shell {
+    position: relative;
+    flex: 1;
+    background: #000;
+    border-radius: 24px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    border: 1px solid rgba(255,255,255,0.14);
+  }
+  #cam-video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    background: #050807;
+  }
+  #cam-video.mirrored {
+    transform: scaleX(-1);
+  }
+  .cam-grid-lines {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image:
+      linear-gradient(to right, rgba(255,255,255,0.14) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255,255,255,0.14) 1px, transparent 1px);
+    background-size: 33.33% 33.33%;
+  }
+  .cam-top-bar {
+    position: relative;
+    z-index: 4;
+    padding: 12px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: linear-gradient(180deg, rgba(0,0,0,0.68), transparent);
+  }
+  .cam-pill {
+    background: rgba(0,0,0,0.55);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.2);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 6px 11px;
+    border-radius: 14px;
+    cursor: pointer;
+  }
+  .cam-bottom-controls {
+    position: relative;
+    z-index: 4;
+    padding: 16px 20px 20px;
+    background: linear-gradient(0deg, rgba(0,0,0,0.85) 25%, transparent);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .shutter-btn {
+    width: 68px;
+    height: 68px;
+    border-radius: 50%;
+    border: 4px solid #fff;
+    background: rgba(255,255,255,0.2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.14s var(--bounce);
+  }
+  .shutter-btn:active { transform: scale(0.88); }
+  .shutter-btn::after {
+    content: "";
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: #fff;
+  }
+  .cam-side-btn {
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.16);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.22);
+    color: #fff;
+    font-size: 19px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    overflow: hidden;
+  }
+  .cam-flash {
+    position: absolute;
+    inset: 0;
+    background: #fff;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 10;
+    transition: opacity 0.18s ease;
+  }
+
+  /* Системный диалог разрешения камеры CSU */
+  .perm-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 12;
+    background: rgba(6, 15, 11, 0.92);
+    backdrop-filter: blur(18px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 24px;
+  }
+  .perm-dialog {
+    background: #13261f;
+    border: 1px solid rgba(255,255,255,0.18);
+    border-radius: 26px;
+    padding: 22px 18px;
+    width: 100%;
+    max-width: 320px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.65);
+  }
+  .perm-choice {
+    width: 100%;
+    padding: 12px;
+    border-radius: 14px;
+    border: none;
+    font-weight: 700;
+    font-size: 13.5px;
+    cursor: pointer;
+    margin-top: 9px;
+    transition: transform 0.14s ease;
+  }
+  .perm-choice:active { transform: scale(0.96); }
+
+  /* Индикатор громкости CSU */
+  #vol-hud {
+    position: absolute;
+    right: 14px;
+    top: 26%;
+    width: 42px;
+    height: 190px;
+    background: rgba(10, 26, 20, 0.88);
+    backdrop-filter: blur(14px);
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 22px;
+    z-index: 92;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 0;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateX(24px);
+    transition: all 0.25s var(--spring);
+  }
+  #vol-hud.show {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  .vol-track {
+    width: 6px;
+    height: 115px;
+    background: rgba(255,255,255,0.18);
+    border-radius: 6px;
+    overflow: hidden;
+    display: flex;
+    align-items: flex-end;
+  }
+  .vol-fill {
+    width: 100%;
+    height: 70%;
+    background: #34d399;
+    transition: height 0.15s ease;
+  }
+
+  #screen-dimmer {
+    position: absolute;
+    inset: 0;
+    background: #000;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 100;
+    transition: opacity 0.2s ease;
+  }
+
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-8px); }
+    75% { transform: translateX(8px); }
+  }
+</style>
+</head>
+<body>
+
+<div id="os-frame">
+  <!-- Волнообразные обои -->
+  <div class="wallpaper-layer">
+    <div class="wave-dark" id="wave-dark"></div>
+    <div class="wave-mid" id="wave-mid"></div>
+  </div>
+
+  <!-- Статус бар -->
+  <div id="status-bar">
+    <div class="sb-left">
+      <span id="sb-clock">16:16</span>
+      <span>◎</span>
+      <span style="font-weight:800;">M</span>
+      <div class="signal-bars"><i></i><i></i><i></i><i></i></div>
+    </div>
+    <div class="sb-right">
+      <span style="font-size:9px; line-height:1; text-align:center;">Vo<br>LTE</span>
+      <div class="signal-bars"><i></i><i></i><i></i><i></i></div>
+      <div class="signal-bars"><i></i><i></i><i></i><i></i></div>
+      <span id="sb-battery">75 %</span>
+    </div>
+  </div>
+
+  <!-- ================= ЭКРАН БЛОКИРОВКИ CSU ================= -->
+  <div id="lock-screen">
+    <div class="lock-top-info">
+      <div class="lock-pill">CSU LAUNCHER • LOCK</div>
+      <div id="lock-date-text">Вторник, 1 декабря</div>
+    </div>
+
+    <div class="outline-clock-lock" id="lock-clock" onclick="toggleLockClockFormat()" title="Нажми для смены формата">16:16</div>
+
+    <div class="lock-actions-row">
+      <div class="lock-quick-btns">
+        <div class="lock-circle-btn" onclick="openApp('incy')" title="Пароль и настройки">🔑</div>
+        <div class="lock-circle-btn" onclick="openApp('camera')" title="Камера">📸</div>
+      </div>
+      <button class="swipe-unlock-btn" onclick="openUnlockPad()">↑ Разблокировать CSU</button>
+    </div>
+  </div>
+
+  <!-- ================= ВВОД ПАРОЛЯ (PIN) ================= -->
+  <div id="pin-pad">
+    <div style="font-size:12px; letter-spacing:2px; color:#6ee7b7; font-weight:800;">CSU SECURITY</div>
+    <div style="font-size:20px; font-weight:800; margin-top:6px;">Введите пароль (PIN)</div>
+    <div style="font-size:12px; color:rgba(255,255,255,0.65); margin-top:4px;">По умолчанию: 1234</div>
+    <div class="pin-dots">
+      <div class="pin-dot"></div>
+      <div class="pin-dot"></div>
+      <div class="pin-dot"></div>
+      <div class="pin-dot"></div>
+    </div>
+    <div class="pin-grid">
+      <div class="pin-btn" onclick="tapPin('1')">1</div>
+      <div class="pin-btn" onclick="tapPin('2')">2</div>
+      <div class="pin-btn" onclick="tapPin('3')">3</div>
+      <div class="pin-btn" onclick="tapPin('4')">4</div>
+      <div class="pin-btn" onclick="tapPin('5')">5</div>
+      <div class="pin-btn" onclick="tapPin('6')">6</div>
+      <div class="pin-btn" onclick="tapPin('7')">7</div>
+      <div class="pin-btn" onclick="tapPin('8')">8</div>
+      <div class="pin-btn" onclick="tapPin('9')">9</div>
+      <div class="pin-btn" style="font-size:13px;" onclick="closeUnlockPad()">Назад</div>
+      <div class="pin-btn" onclick="tapPin('0')">0</div>
+      <div class="pin-btn" style="font-size:18px;" onclick="delPin()">⌫</div>
+    </div>
+  </div>
+
+  <!-- ================= РАБОЧИЙ СТОЛ ================= -->
+  <div id="home-screen">
+    <!-- Растягиваемые контурные часы CSU -->
+    <div id="clock-widget">
+      <div id="home-clock-digits">16:16</div>
+      <div class="clock-extra-info" id="clock-extra">CSU Launcher • Плавность 120Hz</div>
+      <div id="clock-resize-handle" title="Потяните вверх или вниз, чтобы растянуть часы"></div>
+    </div>
+
+    <!-- Строка поиска Smart search -->
+    <div id="smart-search-bar" onclick="openApp('search')">
+      <span>Smart search</span>
+    </div>
+
+    <!-- Сетка 4x3 из 12 приложений -->
+    <div class="apps-grid" id="apps-grid"></div>
+
+    <!-- Нижняя зона: VOLUME_DOWN, иконка INCY и POWER -->
+    <div class="bottom-hardware-zone">
+      <div class="incy-underlay" onclick="openApp('incy')" title="INCY">INCY</div>
+      <button class="hw-btn" id="btn-vol-down" onclick="pressVolumeDown()">VOLUME_DOWN</button>
+      <button class="hw-btn" id="btn-power" onclick="pressPower()">POWER</button>
+    </div>
+  </div>
+
+  <!-- Шкала громкости -->
+  <div id="vol-hud">
+    <span>🔊</span>
+    <div class="vol-track"><div class="vol-fill" id="vol-fill"></div></div>
+    <span id="vol-num" style="font-size:11px; font-weight:800;">70%</span>
+  </div>
+
+  <!-- Окно приложения / Камеры / Настроек -->
+  <div id="app-modal">
+    <div class="modal-header">
+      <div style="display:flex; align-items:center; gap:10px;">
+        <span id="modal-icon" style="font-size:22px;">📱</span>
+        <span id="modal-title" style="font-size:18px; font-weight:800;">CSU App</span>
+      </div>
+      <button class="btn btn-ghost" style="padding:7px 13px;" onclick="closeApp()">✕</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+    <div class="gesture-bar" onclick="closeApp()" title="На главный экран"><i></i></div>
+  </div>
+
+  <div id="screen-dimmer"></div>
+</div>
+
+<script>
+  /* ================= СОСТОЯНИЕ СИСТЕМЫ CSU ================= */
+  const sys = {
+    pin: localStorage.getItem('csu_v2_pin') || '1234',
+    lockEnabled: localStorage.getItem('csu_v2_lock') !== 'false',
+    pinBuffer: '',
+    clockHeight: parseInt(localStorage.getItem('csu_v2_clock_h')) || 126,
+    volume: parseInt(localStorage.getItem('csu_v2_vol')) || 70,
+    screenOff: false,
+    stackedLockClock: false,
+    cameraPermission: localStorage.getItem('csu_cam_perm') || 'ask', // 'ask' | 'granted' | 'denied'
+    cameraStream: null,
+    facingMode: 'environment',
+    photos: JSON.parse(localStorage.getItem('csu_photos') || '[]')
+  };
+
+  /* 12 ИКОНОК РАБОЧЕГО СТОЛА */
+  const desktopApps = [
+    {
+      id: 'apktool',
+      name: 'APK / Code Studio',
+      svg: `<svg viewBox="0 0 100 100">
+        <defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#8fa8c8"/><stop offset="100%" stop-color="#5a769c"/></linearGradient></defs>
+        <rect width="100" height="100" fill="url(#g1)"/>
+        <rect x="16" y="24" width="34" height="44" rx="7" fill="#fff"/>
+        <text x="21" y="51" font-size="18" font-weight="900" fill="#1e3a8a">&lt;/&gt;</text>
+        <path d="M53 46 L65 46 L65 40 L75 49 L65 58 L65 52 L53 52 Z" fill="#2563eb"/>
+        <polygon points="72,38 86,46 86,66 72,74 58,66 58,46" fill="#22c55e"/>
+      </svg>`
+    },
+    {
+      id: 'game',
+      name: 'Combat Zone',
+      svg: `<svg viewBox="0 0 100 100">
+        <defs><linearGradient id="g2" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#7f1d1d"/><stop offset="100%" stop-color="#291212"/></linearGradient></defs>
+        <rect width="100" height="100" fill="url(#g2)"/>
+        <circle cx="50" cy="44" r="22" fill="#374151"/>
+        <path d="M28 40 Q50 18 72 40 L74 54 L26 54 Z" fill="#4b5563"/>
+        <rect x="33" y="42" width="34" height="11" rx="4" fill="#111827"/>
+        <rect x="35" y="53" width="30" height="17" rx="6" fill="#e5e7eb"/>
+        <path d="M22 86 Q50 66 78 86 Z" fill="#1f2937"/>
+      </svg>`
+    },
+    {
+      id: 'ytmod',
+      name: 'CSU Stream',
+      svg: `<svg viewBox="0 0 100 100">
+        <defs><linearGradient id="g3" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ff3b5c"/><stop offset="100%" stop-color="#b91c3c"/></linearGradient></defs>
+        <rect width="100" height="100" fill="url(#g3)"/>
+        <polygon points="50,18 78,34 78,66 50,82 22,66 22,34" fill="none" stroke="#fff" stroke-width="5"/>
+        <circle cx="50" cy="50" r="17" fill="#fff"/>
+        <polygon points="46,42 59,50 46,58" fill="#e11d48"/>
+      </svg>`
+    },
+    {
+      id: 'ai',
+      name: 'CSU AI',
+      svg: `<svg viewBox="0 0 100 100">
+        <rect width="100" height="100" fill="#eef2f7"/>
+        <rect x="24" y="46" width="12" height="30" rx="5" fill="#1d4ed8"/>
+        <rect x="44" y="24" width="12" height="52" rx="5" fill="#2563eb"/>
+        <rect x="64" y="38" width="12" height="38" rx="5" fill="#1e40af"/>
+      </svg>`
+    },
+    {
+      id: 'messages',
+      name: 'Сообщения',
+      svg: `<svg viewBox="0 0 100 100">
+        <rect width="100" height="100" fill="#f3f4f6"/>
+        <path d="M24 34 Q24 24 36 24 L66 24 Q76 24 76 34 L76 58 Q76 68 66 68 L42 68 L28 78 L31 67 Q24 64 24 58 Z" fill="#3b82f6"/>
+      </svg>`
+    },
+    {
+      id: 'camera',
+      name: 'Камера',
+      svg: `<svg viewBox="0 0 100 100">
+        <defs><linearGradient id="g6" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#cbd5e1"/><stop offset="100%" stop-color="#94a3b8"/></linearGradient></defs>
+        <rect width="100" height="100" fill="url(#g6)"/>
+        <circle cx="50" cy="50" r="25" fill="#334155"/>
+        <circle cx="50" cy="50" r="15" fill="#0f172a"/>
+        <circle cx="50" cy="50" r="7" fill="#0284c7"/>
+        <circle cx="45" cy="45" r="2.5" fill="#7dd3fc"/>
+      </svg>`
+    },
+    {
+      id: 'telegram',
+      name: 'Telegram',
+      svg: `<svg viewBox="0 0 100 100">
+        <defs><linearGradient id="g7" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#0284c7"/></linearGradient></defs>
+        <rect width="100" height="100" fill="url(#g7)"/>
+        <polygon points="22,49 77,27 65,75 49,61 38,70 39,56" fill="#fff"/>
+      </svg>`
+    },
+    {
+      id: 'social_folder',
+      name: 'Соцсети (Snap / Discord)',
+      isFolder: true
+    },
+    {
+      id: 'phone',
+      name: 'Телефон',
+      svg: `<svg viewBox="0 0 100 100">
+        <rect width="100" height="100" fill="#f8fafc"/>
+        <path d="M33 25 L43 25 L47 39 L40 45 Q45 55 55 60 L61 53 L75 57 L75 67 Q75 75 66 75 Q44 74 33 58 Q25 45 25 34 Q25 25 33 25 Z" fill="#2563eb"/>
+      </svg>`
+    },
+    {
+      id: 'video',
+      name: 'CSU Video',
+      svg: `<svg viewBox="0 0 100 100">
+        <defs><linearGradient id="g10" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f43f5e"/><stop offset="100%" stop-color="#be123c"/></linearGradient></defs>
+        <rect width="100" height="100" fill="url(#g10)"/>
+        <circle cx="50" cy="50" r="25" fill="none" stroke="#fff" stroke-width="5"/>
+        <circle cx="50" cy="50" r="14" fill="none" stroke="#fff" stroke-width="4.5"/>
+        <polygon points="47,44 58,50 47,56" fill="#fff"/>
+      </svg>`
+    },
+    {
+      id: 'browser',
+      name: 'CSU Browser',
+      svg: `<svg viewBox="0 0 100 100">
+        <defs><linearGradient id="g11" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#2563eb"/><stop offset="100%" stop-color="#1e1b4b"/></linearGradient></defs>
+        <rect width="100" height="100" fill="url(#g11)"/>
+        <circle cx="50" cy="50" r="22" fill="#93c5fd"/>
+        <ellipse cx="50" cy="52" rx="34" ry="10" transform="rotate(-18 50 52)" fill="none" stroke="#e0f2fe" stroke-width="5"/>
+      </svg>`
+    },
+    {
+      id: 'gallery',
+      name: 'Галерея',
+      svg: `<svg viewBox="0 0 100 100">
+        <defs><linearGradient id="g12" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fb923c"/><stop offset="100%" stop-color="#e11d48"/></linearGradient></defs>
+        <rect width="100" height="100" fill="url(#g12)"/>
+        <rect x="24" y="26" width="52" height="48" rx="9" fill="none" stroke="#fff" stroke-width="4.5"/>
+        <circle cx="40" cy="41" r="5" fill="#fff"/>
+        <polygon points="30,68 47,49 58,60 65,53 71,68" fill="#fff"/>
+      </svg>`
+    }
+  ];
+
+  function renderDesktop() {
+    const grid = document.getElementById('apps-grid');
+    grid.innerHTML = desktopApps.map(item => {
+      if (item.isFolder) {
+        return `
+          <div class="app-slot folder-slot" onclick="openApp('social_folder')" title="${item.name}">
+            <div class="mini-app-badge" style="background:#facc15; color:#111;">👻</div>
+            <div class="mini-app-badge" style="background:#5865f2; color:#fff;">🎮</div>
+          </div>
+        `;
+      }
+      return `
+        <div class="app-slot" onclick="openApp('${item.id}')" title="${item.name}">
+          ${item.svg}
+        </div>
+      `;
+    }).join('');
+  }
+
+  /* ================= ВРЕМЯ И ДАТА ================= */
+  function syncClock() {
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2, '0');
+    const mm = String(now.getMinutes()).padStart(2, '0');
+    const txt = `${hh}:${mm}`;
+
+    document.getElementById('sb-clock').textContent = txt;
+    document.getElementById('home-clock-digits').textContent = txt;
+
+    const lockEl = document.getElementById('lock-clock');
+    lockEl.innerHTML = sys.stackedLockClock ? `${hh}<br>${mm}` : txt;
+
+    const days = ['Воскресенье','Понедельник','Вторник','Среда','Четверг','Пятница','Суббота'];
+    const months = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+    document.getElementById('lock-date-text').textContent = `${days[now.getDay()]}, ${now.getDate()} ${months[now.getMonth()]}`;
+  }
+
+  function toggleLockClockFormat() {
+    sys.stackedLockClock = !sys.stackedLockClock;
+    syncClock();
+  }
+
+  /* ================= РАСТЯГИВАНИЕ КОНТУРНЫХ ЧАСОВ CSU ================= */
+  const clockWidget = document.getElementById('clock-widget');
+  const clockHandle = document.getElementById('clock-resize-handle');
+  const homeClockDigits = document.getElementById('home-clock-digits');
+  const clockExtra = document.getElementById('clock-extra');
+
+  function setClockHeight(px) {
+    const h = Math.max(96, Math.min(248, px));
+    sys.clockHeight = h;
+    clockWidget.style.height = h + 'px';
+
+    const fontPx = Math.round(78 + ((h - 96) / 152) * 34);
+    const strokePx = (2.0 + ((h - 96) / 152) * 1.1).toFixed(2);
+    homeClockDigits.style.fontSize = fontPx + 'px';
+    homeClockDigits.style.webkitTextStroke = `${strokePx}px #ffffff`;
+    clockExtra.style.display = h >= 165 ? 'inline-block' : 'none';
+  }
+
+  let dragClock = false;
+  let dragStartY = 0;
+  let dragStartH = 126;
+
+  clockHandle.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    dragClock = true;
+    dragStartY = e.clientY;
+    dragStartH = clockWidget.offsetHeight;
+    clockWidget.classList.add('resizing');
+    clockHandle.setPointerCapture(e.pointerId);
+  });
+
+  clockHandle.addEventListener('pointermove', (e) => {
+    if (!dragClock) return;
+    setClockHeight(dragStartH + (e.clientY - dragStartY));
+  });
+
+  clockHandle.addEventListener('pointerup', () => {
+    if (!dragClock) return;
+    dragClock = false;
+    clockWidget.classList.remove('resizing');
+    localStorage.setItem('csu_v2_clock_h', sys.clockHeight);
+  });
+
+  /* ================= ЭКРАН БЛОКИРОВКИ И ПАРОЛЬ ================= */
+  function openUnlockPad() {
+    if (!sys.lockEnabled) {
+      unlockNow();
+      return;
+    }
+    sys.pinBuffer = '';
+    renderPinDots();
+    document.getElementById('pin-pad').classList.add('active');
+  }
+
+  function closeUnlockPad() {
+    document.getElementById('pin-pad').classList.remove('active');
+  }
+
+  function tapPin(d) {
+    if (sys.pinBuffer.length >= 4) return;
+    sys.pinBuffer += d;
+    renderPinDots();
+
+    if (sys.pinBuffer.length === 4) {
+      setTimeout(() => {
+        const dots = document.querySelectorAll('.pin-dot');
+        if (sys.pinBuffer === sys.pin) {
+          unlockNow();
+        } else {
+          dots.forEach(el => el.classList.add('error'));
+          setTimeout(() => {
+            sys.pinBuffer = '';
+            dots.forEach(el => el.classList.remove('error', 'filled'));
+          }, 380);
+        }
+      }, 110);
+    }
+  }
+
+  function delPin() {
+    sys.pinBuffer = sys.pinBuffer.slice(0, -1);
+    renderPinDots();
+  }
+
+  function renderPinDots() {
+    const dots = document.querySelectorAll('.pin-dot');
+    dots.forEach((el, i) => el.classList.toggle('filled', i < sys.pinBuffer.length));
+  }
+
+  function unlockNow() {
+    document.getElementById('pin-pad').classList.remove('active');
+    document.getElementById('lock-screen').classList.add('unlocked');
+    document.getElementById('status-bar').classList.remove('light-text');
+  }
+
+  function lockScreenNow() {
+    closeApp();
+    closeUnlockPad();
+    document.getElementById('lock-screen').classList.remove('unlocked');
+    document.getElementById('status-bar').classList.add('light-text');
+  }
+
+  /* ================= КНОПКИ VOLUME_DOWN И POWER ================= */
+  let volTimer = null;
+  function pressVolumeDown() {
+    sys.volume = Math.max(0, sys.volume - 10);
+    localStorage.setItem('csu_v2_vol', sys.volume);
+    document.getElementById('vol-fill').style.height = sys.volume + '%';
+    document.getElementById('vol-num').textContent = sys.volume + '%';
+
+    const hud = document.getElementById('vol-hud');
+    hud.classList.add('show');
+    clearTimeout(volTimer);
+    volTimer = setTimeout(() => hud.classList.remove('show'), 1500);
+  }
+
+  function pressPower() {
+    const isLocked = !document.getElementById('lock-screen').classList.contains('unlocked');
+    if (!isLocked) {
+      lockScreenNow();
+    } else {
+      const dimmer = document.getElementById('screen-dimmer');
+      sys.screenOff = !sys.screenOff;
+      dimmer.style.opacity = sys.screenOff ? '0.88' : '0';
+      dimmer.style.pointerEvents = sys.screenOff ? 'auto' : 'none';
+    }
+  }
+
+  document.getElementById('screen-dimmer').addEventListener('click', () => {
+    sys.screenOff = false;
+    document.getElementById('screen-dimmer').style.opacity = '0';
+    document.getElementById('screen-dimmer').style.pointerEvents = 'none';
+  });
+
+  /* ================= РЕАЛЬНАЯ КАМЕРА И ЗАПРОС РАЗРЕШЕНИЙ ================= */
+  function stopCameraStream() {
+    if (sys.cameraStream) {
+      sys.cameraStream.getTracks().forEach(t => t.stop());
+      sys.cameraStream = null;
+    }
+  }
+
+  function renderCameraApp() {
+    const lastThumb = sys.photos.length
+      ? `<img src="${sys.photos[0]}" style="width:100%; height:100%; object-fit:cover;">`
+      : '🖼️';
+
+    document.getElementById('modal-body').innerHTML = `
+      <div class="cam-shell">
+        <video id="cam-video" autoplay playsinline muted></video>
+        <div class="cam-grid-lines"></div>
+        <div class="cam-flash" id="cam-flash"></div>
+
+        <div class="cam-top-bar">
+          <span class="cam-pill" id="cam-mode-tag">CSU AI CAM • HDR</span>
+          <button class="cam-pill" onclick="resetCameraPermission()">🔑 Разрешения</button>
+        </div>
+
+        <div class="cam-bottom-controls">
+          <div class="cam-side-btn" onclick="openApp('gallery')" title="Галерея">${lastThumb}</div>
+          <div class="shutter-btn" onclick="capturePhoto()" title="Сделать фото"></div>
+          <div class="cam-side-btn" onclick="switchCameraFacing()" title="Переключить камеру">🔄</div>
+        </div>
+
+        <!-- Системное окно разрешения доступа к камере -->
+        <div class="perm-overlay" id="cam-perm-overlay" style="display:none;">
+          <div class="perm-dialog">
+            <div style="font-size:36px; margin-bottom:8px;">📸</div>
+            <div style="font-size:16px; font-weight:800; line-height:1.3;">Разрешить приложению «Камера» снимать фото и видео?</div>
+            <div style="font-size:12px; color:#94a3b8; margin-top:6px;">CSU HyperOS запросит доступ к камере вашего устройства.</div>
+
+            <button class="perm-choice" style="background:#10b981; color:#04130d; margin-top:16px;" onclick="grantCameraAccess('always')">
+              Разрешить при использовании
+            </button>
+            <button class="perm-choice" style="background:rgba(255,255,255,0.14); color:#fff;" onclick="grantCameraAccess('once')">
+              Разрешить только в этот раз
+            </button>
+            <button class="perm-choice" style="background:rgba(239,68,68,0.22); color:#fca5a5;" onclick="denyCameraAccess()">
+              Запретить
+            </button>
+            <div id="cam-error-msg" style="font-size:11.5px; color:#f87171; margin-top:10px;"></div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    if (sys.cameraPermission === 'granted') {
+      startHardwareCamera();
+    } else {
+      document.getElementById('cam-perm-overlay').style.display = 'flex';
+    }
+  }
+
+  async function grantCameraAccess(mode) {
+    if (mode === 'always') {
+      sys.cameraPermission = 'granted';
+      localStorage.setItem('csu_cam_perm', 'granted');
+    }
+    await startHardwareCamera();
+  }
+
+  function denyCameraAccess() {
+    sys.cameraPermission = 'denied';
+    localStorage.setItem('csu_cam_perm', 'denied');
+    const errEl = document.getElementById('cam-error-msg');
+    if (errEl) {
+      errEl.textContent = 'Доступ к камере отклонён. Нажмите «Разрешить», чтобы включить объектив.';
+    }
+  }
+
+  function resetCameraPermission() {
+    stopCameraStream();
+    sys.cameraPermission = 'ask';
+    localStorage.setItem('csu_cam_perm', 'ask');
+    renderCameraApp();
+  }
+
+  async function startHardwareCamera() {
+    const overlay = document.getElementById('cam-perm-overlay');
+    const errEl = document.getElementById('cam-error-msg');
+    const video = document.getElementById('cam-video');
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      if (overlay) overlay.style.display = 'flex';
+      if (errEl) errEl.textContent = 'Браузер не поддерживает API камеры или страница открыта без HTTPS.';
+      return;
+    }
+
+    stopCameraStream();
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: sys.facingMode },
+        audio: false
+      });
+      sys.cameraStream = stream;
+      if (video) {
+        video.srcObject = stream;
+        video.classList.toggle('mirrored', sys.facingMode === 'user');
+      }
+      if (overlay) overlay.style.display = 'none';
+    } catch (err) {
+      if (overlay) overlay.style.display = 'flex';
+      if (errEl) {
+        errEl.textContent = 'Браузер заблокировал камеру (' + (err.name || 'PermissionDenied') + '). Разрешите доступ в настройках браузера и нажмите снова.';
+      }
+    }
+  }
+
+  async function switchCameraFacing() {
+    sys.facingMode = sys.facingMode === 'environment' ? 'user' : 'environment';
+    await startHardwareCamera();
+  }
+
+  function capturePhoto() {
+    const video = document.getElementById('cam-video');
+    if (!video || !sys.cameraStream) return;
+
+    const flash = document.getElementById('cam-flash');
+    if (flash) {
+      flash.style.opacity = '0.85';
+      setTimeout(() => { flash.style.opacity = '0'; }, 140);
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth || 640;
+    canvas.height = video.videoHeight || 480;
+    const ctx = canvas.getContext('2d');
+
+    if (sys.facingMode === 'user') {
+      ctx.translate(canvas.width, 0);
+      ctx.scale(-1, 1);
+    }
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+    sys.photos.unshift(dataUrl);
+    if (sys.photos.length > 12) sys.photos.pop();
+    try {
+      localStorage.setItem('csu_photos', JSON.stringify(sys.photos));
+    } catch (e) {}
+
+    const thumbBtn = document.querySelector('.cam-bottom-controls .cam-side-btn');
+    if (thumbBtn) {
+      thumbBtn.innerHTML = `<img src="${dataUrl}" style="width:100%; height:100%; object-fit:cover;">`;
+    }
+  }
+
+  /* ================= ПРИЛОЖЕНИЯ И НАСТРОЙКИ CSU ================= */
+  function openApp(id) {
+    stopCameraStream();
+    const modal = document.getElementById('app-modal');
+    const title = document.getElementById('modal-title');
+    const icon = document.getElementById('modal-icon');
+    const body = document.getElementById('modal-body');
+
+    document.getElementById('home-screen').classList.add('blurred');
+    modal.classList.add('open');
+
+    if (id === 'camera') {
+      icon.textContent = '📸';
+      title.textContent = 'Камера CSU';
+      renderCameraApp();
+      return;
+    }
+
+    if (id === 'gallery') {
+      icon.textContent = '🖼️';
+      title.textContent = `Галерея CSU (${sys.photos.length})`;
+      if (!sys.photos.length) {
+        body.innerHTML = `
+          <div class="card" style="text-align:center; padding:34px 16px;">
+            <div style="font-size:44px; margin-bottom:10px;">🖼️</div>
+            <div style="font-weight:800;">Снимков пока нет</div>
+            <div style="font-size:12.5px; color:#94a3b8; margin-top:6px;">Откройте приложение «Камера», дайте разрешение и сделайте первый кадр.</div>
+            <button class="btn" style="margin-top:16px;" onclick="openApp('camera')">Открыть камеру</button>
+          </div>
+        `;
+      } else {
+        body.innerHTML = `
+          <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:10px;">
+            ${sys.photos.map(src => `<img src="${src}" style="width:100%; aspect-ratio:3/4; object-fit:cover; border-radius:16px; border:1px solid rgba(255,255,255,0.16);">`).join('')}
+          </div>
+          <button class="btn btn-ghost" style="margin-top:14px; width:100%;" onclick="clearGallery()">Очистить галерею</button>
+        `;
+      }
+      return;
+    }
+
+    if (id === 'search') {
+      icon.textContent = '🔎';
+      title.textContent = 'Smart search — CSU';
+      body.innerHTML = `
+        <div class="card">
+          <div style="font-weight:700;">Быстрый поиск по лаунчеру CSU</div>
+          <input type="text" class="inp" id="search-inp" placeholder="Введите название приложения или опции..." oninput="filterSearch(this.value)">
+          <div id="search-results" style="margin-top:12px; display:flex; flex-direction:column; gap:8px;"></div>
+        </div>
+      `;
+      filterSearch('');
+      return;
+    }
+
+    if (id === 'social_folder') {
+      icon.textContent = '📁';
+      title.textContent = 'Папка • Snapchat & Discord';
+      body.innerHTML = `
+        <div class="card" style="display:flex; gap:14px; align-items:center;">
+          <div style="width:52px; height:52px; border-radius:16px; background:#facc15; color:#111; display:flex; align-items:center; justify-content:center; font-size:26px;">👻</div>
+          <div>
+            <div style="font-weight:800; font-size:16px;">Snapchat</div>
+            <div style="font-size:12px; color:#94a3b8;">Быстрый доступ из папки рабочего стола</div>
+          </div>
+        </div>
+        <div class="card" style="display:flex; gap:14px; align-items:center;">
+          <div style="width:52px; height:52px; border-radius:16px; background:#5865f2; color:#fff; display:flex; align-items:center; justify-content:center; font-size:26px;">🎮</div>
+          <div>
+            <div style="font-weight:800; font-size:16px;">Discord</div>
+            <div style="font-size:12px; color:#94a3b8;">Голосовые каналы и чаты CSU</div>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    if (id === 'incy') {
+      icon.textContent = '🌿';
+      title.textContent = 'INCY • CSU HyperOS';
+      body.innerHTML = `
+        <div class="card">
+          <div style="font-weight:800; font-size:16px;">Модуль INCY активен</div>
+          <div style="font-size:13px; color:#94a3b8; margin-top:6px;">Оболочка CSU Launcher оптимизирована под плавную работу без лагов.</div>
+          <div style="display:flex; gap:10px; margin-top:14px; flex-wrap:wrap;">
+            <button class="btn" onclick="changePalette('#9bb8ad','#0b3324','#375c4c')">Мятная тема (оригинал)</button>
+            <button class="btn btn-ghost" onclick="changePalette('#1e293b','#090d16','#1e3a8a')">Тёмный неон</button>
+            <button class="btn btn-ghost" onclick="changePalette('#3f2e21','#1c110a','#78350f')">Тёплый графит</button>
+          </div>
+        </div>
+        <div class="card">
+          <div style="font-weight:800; font-size:15px;">🔐 Пароль экрана блокировки</div>
+          <div style="font-size:12px; color:#94a3b8; margin-top:4px;">Текущий PIN: <b>${sys.pin}</b> • Блокировка: <b>${sys.lockEnabled ? 'Вкл' : 'Выкл'}</b></div>
+          <input type="password" maxlength="4" inputmode="numeric" id="pin-edit" class="inp" placeholder="Новый PIN (4 цифры)">
+          <div style="display:flex; gap:10px; margin-top:12px;">
+            <button class="btn" onclick="savePinCode()">Сохранить пароль</button>
+            <button class="btn btn-ghost" onclick="toggleLockSwitch()">${sys.lockEnabled ? 'Выключить пароль' : 'Включить пароль'}</button>
+            <button class="btn btn-ghost" onclick="lockScreenNow()">Заблокировать</button>
+          </div>
+          <div id="pin-status" style="margin-top:8px; font-size:12px; color:#34d399;"></div>
+        </div>
+        <div class="card">
+          <div style="font-weight:800; font-size:15px;">📸 Разрешения приложений</div>
+          <div style="font-size:12px; color:#94a3b8; margin-top:4px;">Камера: <b>${sys.cameraPermission === 'granted' ? 'Разрешено' : 'Запрашивать'}</b></div>
+          <button class="btn btn-ghost" style="margin-top:10px;" onclick="sys.cameraPermission='ask'; localStorage.setItem('csu_cam_perm','ask'); openApp('incy');">Сбросить разрешение камеры</button>
+        </div>
+      `;
+      return;
+    }
+
+    const found = desktopApps.find(a => a.id === id) || { name: 'CSU App' };
+    icon.textContent = '📱';
+    title.textContent = found.name;
+    body.innerHTML = `
+      <div class="card" style="text-align:center; padding:28px 16px;">
+        <div style="width:74px; height:74px; margin:0 auto 14px;">${found.svg || ''}</div>
+        <div style="font-size:19px; font-weight:800;">${found.name}</div>
+        <div style="font-size:13px; color:#94a3b8; margin-top:6px;">Запущено в CSU HyperOS Launcher</div>
+        <div style="margin-top:18px; display:flex; justify-content:center; gap:10px;">
+          <button class="btn" onclick="openApp('incy')">Настройки и Пароль</button>
+          <button class="btn btn-ghost" onclick="lockScreenNow()">Экран блокировки</button>
+        </div>
+      </div>
+    `;
+  }
+
+  function clearGallery() {
+    sys.photos = [];
+    localStorage.removeItem('csu_photos');
+    openApp('gallery');
+  }
+
+  function filterSearch(q) {
+    const box = document.getElementById('search-results');
+    if (!box) return;
+    const term = q.trim().toLowerCase();
+    const list = [
+      ...desktopApps.map(d => ({ id: d.id, label: d.name })),
+      { id: 'incy', label: 'INCY • Пароль, разрешения и тема CSU' }
+    ].filter(x => x.label.toLowerCase().includes(term));
+
+    box.innerHTML = list.map(x => `
+      <div class="card" style="margin:0; padding:11px 14px; cursor:pointer; display:flex; justify-content:space-between;" onclick="openApp('${x.id}')">
+        <span>${x.label}</span>
+        <span style="color:#34d399;">Открыть →</span>
+      </div>
+    `).join('');
+  }
+
+  function savePinCode() {
+    const val = document.getElementById('pin-edit').value.trim();
+    const st = document.getElementById('pin-status');
+    if (/^\d{4}$/.test(val)) {
+      sys.pin = val;
+      sys.lockEnabled = true;
+      localStorage.setItem('csu_v2_pin', val);
+      localStorage.setItem('csu_v2_lock', 'true');
+      st.style.color = '#34d399';
+      st.textContent = `Пароль ${val} сохранён!`;
+    } else {
+      st.style.color = '#f87171';
+      st.textContent = 'Введите ровно 4 цифры.';
+    }
+  }
+
+  function toggleLockSwitch() {
+    sys.lockEnabled = !sys.lockEnabled;
+    localStorage.setItem('csu_v2_lock', sys.lockEnabled);
+    openApp('incy');
+  }
+
+  function changePalette(mint, pine, forest) {
+    document.getElementById('os-frame').style.background = mint;
+    document.getElementById('wave-dark').style.background = pine;
+    document.getElementById('wave-mid').style.background = forest;
+  }
+
+  function closeApp() {
+    stopCameraStream();
+    document.getElementById('app-modal').classList.remove('open');
+    document.getElementById('home-screen').classList.remove('blurred');
+  }
+
+  /* ================= СТАРТ ================= */
+  renderDesktop();
+  setClockHeight(sys.clockHeight);
+  document.getElementById('vol-fill').style.height = sys.volume + '%';
+  document.getElementById('vol-num').textContent = sys.volume + '%';
+  document.getElementById('status-bar').classList.add('light-text');
+  syncClock();
+  setInterval(syncClock, 1000);
+</script>
+</body>
+</html>
